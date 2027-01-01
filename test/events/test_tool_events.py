@@ -126,3 +126,28 @@ def test_object_replay_uses_current_arguments_after_an_edit() -> None:
     call.arguments = '{"a": 2}'
 
     assert call.replay_arguments_dict() == {"a": 2}
+
+
+def test_string_replay_uses_current_arguments_after_an_edit() -> None:
+    call = ToolCallEvent(name="tool", arguments='{"a": 1}')
+    assert call.serialized_arguments == {"a": 1}
+
+    call.arguments = '{"a": 2}'
+
+    assert call.replay_arguments() == '{"a": 2}'
+    assert call.to_api()["function"]["arguments"] == '{"a": 2}'
+
+
+def test_string_replay_ignores_a_decoded_edit() -> None:
+    call = ToolCallEvent(name="tool", arguments='{"a": 1}')
+    call.serialized_arguments = {"a": 2}
+
+    assert call.replay_arguments() == '{"a": 1}'
+
+
+def test_string_replay_preserves_malformed_and_overflow_arguments() -> None:
+    assert ToolCallEvent(name="tool", arguments='{"a": ').replay_arguments() == '{"a": '
+    assert ToolCallEvent(name="tool", arguments="").replay_arguments() == "{}"
+    # Valid JSON whose value overflows float must not become Infinity.
+    overflow = '{"x": 1e500}'
+    assert ToolCallEvent(name="tool", arguments=overflow).replay_arguments() == overflow
